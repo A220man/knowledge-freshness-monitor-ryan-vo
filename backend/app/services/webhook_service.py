@@ -74,9 +74,10 @@ class WebhookService:
             "Content-Type": "application/json",
             "User-Agent": "knowledge-freshness-monitor/1.0",
         }
+        # Always send timestamp for observability
+        headers["X-Webhook-Timestamp"] = payload["timestamp"]
         if signature:
             headers["X-Webhook-Signature"] = f"sha256={signature}"
-            headers["X-Webhook-Timestamp"] = payload["timestamp"]
 
         last_error = None
         for attempt in range(config["max_retries"] + 1):
