@@ -171,7 +171,34 @@ async def test_notify_critical_stale_transition():
     finally:
         settings.WEBHOOK_URL = original_url
 
-@pytest.mark.asyncio
+async def test_notify_critical_stale_transition_not_configured():
+    """notify_critical_stale_transition should return skipped when not configured."""
+    original_url = settings.WEBHOOK_URL
+    original_secret = settings.WEBHOOK_SECRET
+    try:
+        settings.WEBHOOK_URL = ""
+        settings.WEBHOOK_SECRET = ""
+
+        result = await notify_critical_stale_transition(
+            answer_id="ans_123",
+            query_text="Test query",
+            prior_status="fresh",
+            current_status="critical_stale",
+            impact_score=0.85,
+            stale_reasons=["Revision expired"],
+            primary_citation_stale=True,
+            affected_revisions=["rev_456"],
+        )
+
+        assert result["success"] is False
+        assert result["skipped"] is True
+        assert result["reason"] == "Webhook URL not configured"
+        assert result["attempts"] == 0
+    finally:
+        settings.WEBHOOK_URL = original_url
+        settings.WEBHOOK_SECRET = original_secret
+
+
 @pytest.mark.asyncio
 async def test_dispatch_http_error_triggers_retry():
     """Dispatch should retry on HTTP error status with exponential backoff."""
@@ -211,29 +238,33 @@ async def test_dispatch_http_error_triggers_retry():
         settings.WEBHOOK_SECRET = original_secret
         settings.WEBHOOK_MAX_RETRIES = original_max_retries
         settings.WEBHOOK_RETRY_BASE_DELAY_SECONDS = original_base_delay
-async def test_notify_critical_stale_transition_not_configured():
-    """notify_critical_stale_transition should return skipped when not configured."""
+
+
+@pytest.mark.asyncio
+async def test_dispatch_includes_timestamp_header():
+    """Dispatch should always include X-Webhook-Timestamp header."""
+    service = WebhookService()
     original_url = settings.WEBHOOK_URL
     original_secret = settings.WEBHOOK_SECRET
+    settings.WEBHOOK_URL = "https://example.com/webhook"
+    settings.WEBHOOK_SECRET = "test-secret"
     try:
-        settings.WEBHOOK_URL = ""
-        settings.WEBHOOK_SECRET = ""
+        with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+            mock_response = MagicMock()
+            mock_response.status_code = 200
+            mock_response.text = "OK"
+            mock_response.elapsed.total_seconds.return_value = 0.05
+            mock_post.return_value = mock_response
 
-        result = await notify_critical_stale_transition(
-            answer_id="ans_123",
-            query_text="Test query",
-            prior_status="fresh",
-            current_status="critical_stale",
-            impact_score=0.85,
-            stale_reasons=["Revision expired"],
-            primary_citation_stale=True,
-            affected_revisions=["rev_456"],
-        )
+            result = await service.dispatch("answer.critical_stale", {"answer_id": "ans_123"})
 
-        assert result["success"] is False
-        assert result["skipped"] is True
-        assert result["reason"] == "Webhook URL not configured"
-        assert result["attempts"] == 0
+            assert result["success"] is True
+            # Verify timestamp header was included in the call
+            call_kwargs = mock_post.call_args[1]
+            headers = call_kwargs.get("headers", {})
+            assert "X-Webhook-Timestamp" in headers, "X-Webhook-Timestamp header missing"
+            # Verify signature header is also present when secret is set
+            assert "X-Webhook-Signature" in headers, "X-Webhook-Signature header missing"
     finally:
         settings.WEBHOOK_URL = original_url
         settings.WEBHOOK_SECRET = original_secret
