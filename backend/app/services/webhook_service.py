@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import random
 import hmac
 import json
 import logging
@@ -150,7 +151,7 @@ class WebhookService:
 
             # Exponential backoff with jitter
             if attempt < config["max_retries"]:
-                delay = config["base_delay"] * (2 ** attempt)
+                delay = random.uniform(0, config["base_delay"] * (2 ** attempt))
                 logger.info(
                     "Webhook dispatch retrying",
                     extra={
