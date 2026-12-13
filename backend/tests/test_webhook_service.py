@@ -171,6 +171,43 @@ async def test_notify_critical_stale_transition():
     finally:
         settings.WEBHOOK_URL = original_url
 
+
+@pytest.mark.asyncio
+async def test_notify_critical_stale_transition_with_false_primary_citation():
+    """notify_critical_stale_transition should pass primary_citation_stale=False correctly."""
+    original_url = settings.WEBHOOK_URL
+    original_secret = settings.WEBHOOK_SECRET
+    try:
+        settings.WEBHOOK_URL = "https://example.com/webhook"
+        settings.WEBHOOK_SECRET = "test-secret"
+
+        with patch("backend.app.services.webhook_service.webhook_service.dispatch", new_callable=AsyncMock) as mock_dispatch:
+            mock_dispatch.return_value = {"success": True, "attempts": 1}
+
+            result = await notify_critical_stale_transition(
+                answer_id="ans_456",
+                query_text="Another test query",
+                prior_status="stale",
+                current_status="critical_stale",
+                impact_score=0.30,
+                stale_reasons=["Low relevance"],
+                primary_citation_stale=False,
+                affected_revisions=["rev_789"]
+            )
+
+            assert result["success"] is True
+            mock_dispatch.assert_called_once()
+            call_args = mock_dispatch.call_args
+            assert call_args[0][0] == "answer.critical_stale"
+            assert call_args[0][1]["answer_id"] == "ans_456"
+            assert call_args[0][1]["impact_score"] == 0.30
+            assert call_args[0][1]["primary_citation_stale"] is False
+            assert call_args[0][1]["affected_revisions"] == ["rev_789"]
+    finally:
+        settings.WEBHOOK_URL = original_url
+        settings.WEBHOOK_SECRET = original_secret
+
+
 async def test_notify_critical_stale_transition_not_configured():
     """notify_critical_stale_transition should return skipped when not configured."""
     original_url = settings.WEBHOOK_URL
