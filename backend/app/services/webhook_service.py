@@ -16,6 +16,11 @@ from backend.app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
+WEBHOOK_CONTENT_TYPE = "application/json"
+WEBHOOK_USER_AGENT = "knowledge-freshness-monitor/1.0"
+WEBHOOK_TIMESTAMP_HEADER = "X-Webhook-Timestamp"
+WEBHOOK_SIGNATURE_HEADER = "X-Webhook-Signature"
+
 class WebhookService:
     """Service for dispatching webhook notifications with retry logic and HMAC signing."""
 
@@ -76,9 +81,9 @@ class WebhookService:
             "User-Agent": "knowledge-freshness-monitor/1.0",
         }
         # Always send timestamp for observability
-        headers["X-Webhook-Timestamp"] = payload["timestamp"]
+        headers[WEBHOOK_TIMESTAMP_HEADER] = payload["timestamp"]
         if signature:
-            headers["X-Webhook-Signature"] = f"sha256={signature}"
+            headers[WEBHOOK_SIGNATURE_HEADER] = f"sha256={signature}"
 
         last_error = None
         for attempt in range(config["max_retries"] + 1):
