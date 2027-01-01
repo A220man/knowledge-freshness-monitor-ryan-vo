@@ -145,7 +145,9 @@ async def test_dispatch_retry_on_failure():
 async def test_notify_critical_stale_transition():
     """notify_critical_stale_transition should call dispatch with correct data."""
     original_url = settings.WEBHOOK_URL
+    original_secret = settings.WEBHOOK_SECRET
     settings.WEBHOOK_URL = "https://example.com/webhook"
+    settings.WEBHOOK_SECRET = "test-secret"
     try:
         with patch("backend.app.services.webhook_service.webhook_service.dispatch", new_callable=AsyncMock) as mock_dispatch:
             mock_dispatch.return_value = {"success": True, "attempts": 1}
