@@ -35,8 +35,13 @@ class WebhookService:
         }
 
     def is_configured(self) -> bool:
-        """Check if webhook is configured with a URL."""
-        return bool(self._get_config()["url"] and self._get_config()["url"].strip())
+        """Check if webhook is configured with a URL and secret."""
+        return bool(
+            self._get_config()["url"]
+            and self._get_config()['url'].strip()
+            and self._get_config()["secret"]
+            and self._get_config()['secret'].strip()
+        )
 
     def _generate_signature(self, payload: bytes) -> str:
         """Generate HMAC-SHA256 signature for payload."""
